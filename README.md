@@ -12,6 +12,8 @@ read recordings and cut clips and frames from them, export and download
 stretches of recording, and look after the cameras (configuration, live
 stats, the latest frame, features switched on and off).
 
+This deck is part of [Deckyard](https://github.com/deckyard), community decks for [Jennifer](https://jennifer-lang.dev/).
+
 **[Documentation](https://deckyard.github.io/deck-frigate/)**
 
 ## Install
@@ -26,12 +28,13 @@ This vendors the deck to `vendor/<scope>/frigate/`. Without `jvc`, unpack the
 ## Usage
 
 ```jennifer
+use net;
+
 import "@deckyard/frigate/" as frigate;
-import "http.j" as http;
 
 def c as frigate.Client init frigate.withTls(
     frigate.client("https://nvr.example.org:8971"),
-    http.TlsOptions{caCert: fs.readBytes("ca.pem")});
+    net.TLSOptions{caCert: fs.readBytes("ca.pem")});
 $c = frigate.login($c, "admin", os.getEnv("FRIGATE_PASSWORD"));
 for (def e in frigate.events($c, ["labels=person", "has_snapshot=1", "limit=5"])) {
     fs.writeBytes($e.id + ".jpg", frigate.eventSnapshot($c, $e.id));
@@ -41,7 +44,7 @@ for (def e in frigate.events($c, ["labels=person", "has_snapshot=1", "limit=5"])
 `ca.pem` is the CA that signed the certificate installed on port 8971.
 Frigate's own default certificate there (`CN=*`, no subject alternative
 names) names no host, so no CA verifies it: it only works with
-`http.TlsOptions{skipVerify: true}`, which turns the check off.
+`net.TLSOptions{skipVerify: true}`, which turns the check off.
 
 `examples/` has three programs: `events.j` (open alerts and the last
 events), `export.j` (export and download the last minutes of a camera) and
