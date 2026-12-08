@@ -40,7 +40,7 @@
  * @example
  *   def c as frigate.Client init frigate.withTls(
  *       frigate.client("https://nvr.example.org:8971"),
- *       http.TlsOptions{caCert: fs.readBytes("ca.pem")});
+ *       net.TLSOptions{caCert: fs.readBytes("ca.pem")});
  *   $c = frigate.login($c, "admin", $password);
  *   for (def e in frigate.events($c, ["labels=person", "limit=10"])) {
  *       io.printf("%s %s %s\n", $e.camera, $e.label, $e.id);

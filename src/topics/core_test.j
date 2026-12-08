@@ -180,7 +180,7 @@ func testClientUrlsAndSettings() {
     testing.assertEqual(withTimeout($c, 5000).timeoutMs, 5000);
     testing.assertEqual(withMaxBytes($c, 65536).maxBytes, 65536);
     testing.assertEqual(withMaxMediaBytes($c, 1048576).maxMediaBytes, 1048576);
-    testing.assertTrue(withTls($c, http.TlsOptions{skipVerify: true}).tls.skipVerify);
+    testing.assertTrue(withTls($c, net.TLSOptions{skipVerify: true}).tls.skipVerify);
     for (def bad in [999, 86400001]) {
         try {
             withTimeout($c, $bad);

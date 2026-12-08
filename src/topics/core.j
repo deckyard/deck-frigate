@@ -48,7 +48,7 @@ def const LOOPBACK as list of string init ["127.0.0.1", "localhost", "[::1]"];
  *
  * @field baseUrl {string} the server's URL without a trailing slash and without `/api`, such as `https://nvr.example.org:8971`
  * @field token {string} the JWT sent as a bearer token, `""` when not signed in (the unauthenticated port 5000 needs none)
- * @field tls {http.TlsOptions} certificate checks for an `https` URL
+ * @field tls {net.TLSOptions} certificate checks for an `https` URL
  * @field allowPlainHttp {bool} whether plain `http` to another machine is allowed (the password and token then cross the network in clear)
  * @field timeoutMs {int} how long one request may take
  * @field maxBytes {int} the largest JSON response read
@@ -57,7 +57,7 @@ def const LOOPBACK as list of string init ["127.0.0.1", "localhost", "[::1]"];
 export def struct Client {
     baseUrl as string,
     token as string,
-    tls as http.TlsOptions,
+    tls as net.TLSOptions,
     allowPlainHttp as bool,
     timeoutMs as int,
     maxBytes as int,
@@ -270,7 +270,7 @@ export func client(baseUrl as string) {
     def c as Client init Client{
         baseUrl: $base,
         token: "",
-        tls: http.TlsOptions{},
+        tls: net.TLSOptions{},
         allowPlainHttp: false,
         timeoutMs: DEFAULT_TIMEOUT_MS,
         maxBytes: DEFAULT_MAX_BYTES,
@@ -360,10 +360,10 @@ export func withToken(c as Client, token as string) {
  * `skipVerify` reaches it.
  *
  * @param c {Client} the client
- * @param tls {http.TlsOptions} the options (`caCert`, `skipVerify`)
+ * @param tls {net.TLSOptions} the options (`caCert`, `skipVerify`)
  * @return {Client} the client
  */
-export func withTls(c as Client, tls as http.TlsOptions) {
+export func withTls(c as Client, tls as net.TLSOptions) {
     $c.tls = $tls;
     return $c;
 }
@@ -482,7 +482,7 @@ func exchange(
     }
     def url as string init $c.baseUrl + $path;
     def timeoutMs as int init $c.timeoutMs;
-    def tls as http.TlsOptions init $c.tls;
+    def tls as net.TLSOptions init $c.tls;
     def t as task of http.BytesResponse init spawn {
         return http.sendBytes(
             $method,
@@ -1014,16 +1014,13 @@ export func fetch(c as Client, path as string, query as list of string) {
 # httpOptions is the http.Options a positional timeout, body cap and TLS
 # setting stand for: a timeout of 0 means no idle timeout, as it did for the
 # positional calls.
-func httpOptions(timeoutMs as int, maxBytes as int, tls as http.TlsOptions) {
+func httpOptions(timeoutMs as int, maxBytes as int, tls as net.TLSOptions) {
     def o as http.Options;
     $o.timeoutMs = $timeoutMs;
     if ($timeoutMs == 0) {
         $o.timeoutMs = math.MAX_INT;
     }
     $o.maxBytes = $maxBytes;
-    def t as net.TLSOptions;
-    $t.skipVerify = $tls.skipVerify;
-    $t.caCert = $tls.caCert;
-    $o.tlsOptions = $t;
+    $o.tlsOptions = $tls;
     return $o;
 }

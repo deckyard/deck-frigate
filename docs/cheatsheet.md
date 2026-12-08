@@ -116,7 +116,7 @@ after a moment. Every other read sees a change at once: each GET carries
 |---|---|
 | `baseUrl as string` | the server's root URL without a trailing slash |
 | `token as string` | the JWT, `""` when not signed in |
-| `tls as http.TlsOptions` | certificate checks for https |
+| `tls as net.TLSOptions` | certificate checks for https |
 | `allowPlainHttp as bool` | plain http to another machine allowed |
 | `timeoutMs as int` | the deadline of one request |
 | `maxBytes as int` | the largest JSON response |

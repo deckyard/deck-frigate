@@ -59,13 +59,13 @@ can verify it, not even with the certificate itself as `caCert`, so
 reaching it takes `skipVerify`:
 
 ```jennifer
-$c = frigate.withTls($c, http.TlsOptions{skipVerify: true});
+$c = frigate.withTls($c, net.TLSOptions{skipVerify: true});
 ```
 
 That turns off the check that the server is the one meant, so only use it
 on a network you trust. With a certificate from a private CA, trust the CA
-instead: `http.TlsOptions{caCert: fs.readBytes("ca.pem")}`. `http` is the
-bundled module (`import "http.j" as http;`).
+instead: `net.TLSOptions{caCert: fs.readBytes("ca.pem")}`. `net` is the
+built-in library (`use net;`).
 
 ## Limits
 

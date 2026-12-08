@@ -18,11 +18,11 @@
 use convert;
 use fs;
 use io;
+use net;
 use os;
 use strings;
 
 import "../src/frigate.j" as frigate;
-import "http.j" as http;
 
 def args as list of string init os.ARGS;
 if (len($args) != 3) {
@@ -33,11 +33,11 @@ if (len($args) != 3) {
 try {
     def c as frigate.Client init frigate.client($args[1]);
     if (os.getEnv("FRIGATE_INSECURE") == "1") {
-        $c = frigate.withTls($c, http.TlsOptions{skipVerify: true});
+        $c = frigate.withTls($c, net.TLSOptions{skipVerify: true});
     } elseif (os.getEnv("FRIGATE_CA") != "") {
         $c = frigate.withTls(
             $c,
-            http.TlsOptions{skipVerify: false, caCert: fs.readBytes(os.getEnv("FRIGATE_CA"))});
+            net.TLSOptions{skipVerify: false, caCert: fs.readBytes(os.getEnv("FRIGATE_CA"))});
     }
     $c = frigate.login($c, $args[2], os.getEnv("FRIGATE_PASSWORD"));
     io.printf("Frigate %s\n\nalerts to review:\n", frigate.version($c));
