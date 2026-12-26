@@ -1,6 +1,3 @@
-<!-- SPDX-License-Identifier: LGPL-3.0-only -->
-<!-- SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev> -->
-
 # Design
 
 ## Scope
@@ -57,7 +54,7 @@ Out of scope:
 - **`events` leaves out thumbnails** unless asked, since each is a base64
   JPEG inside the JSON.
 - **`exports` takes a query list** like `events` (cameras, date range, case
-  id) rather than fixed parameters; this changed the signature in 0.3.0.
+  id) rather than fixed parameters.
 - **Media reads refuse a JSON or HTML body** on a 2xx, so an error page is
   never handed back as an image or clip.
 
@@ -93,7 +90,8 @@ Out of scope:
 - Caps: `DEFAULT_MAX_BYTES` (16 MiB) for JSON and `DEFAULT_MAX_MEDIA_BYTES`
   (256 MiB) for images and video. Deadline: `DEFAULT_TIMEOUT_MS` (30 s) per
   request, enforced as a hard deadline on a task.
-- Server text in messages is cleaned and cut.
+- Server text in messages is cleaned and cut. A refused base URL is quoted
+  with its user name and password as `***`.
 
 ## Testing and validation
 
@@ -102,9 +100,8 @@ Out of scope:
   run, and records requests including the cache-bypass header.
 - Live, 2026-11-14: every export and all examples against Frigate 0.18.2 in
   a container (CPU detector, MQTT off, one camera reading a looped test
-  video, continuous recording). A second validation pass the same day found
-  the nginx cache, the renamed cookie, the heat-map size and the JPEG
-  snapshot, all handled now.
+  video, continuous recording), covering the nginx cache, the renamed
+  cookie, the heat-map size and the JPEG snapshot.
 - Server checks absent in 0.18.2 (a `detect` value of `"maybe"`, an unknown
   zone) are not imitated by the deck.
 - CI runs the examples without arguments (they print usage).
@@ -115,12 +112,12 @@ Out of scope:
   show the old state.
 - A snapshot of a manual event that is still open is 404.
 - `restart` in Docker™ exits the container unless it has a restart policy.
-- Bodies are read whole; streaming downloads wait for streaming responses in
-  `http` (M30.9).
+- Bodies are read whole; there is no streaming download.
 
 ## Dependencies on the interpreter
 
-Floor `>=0.28.0` (the calls 0.29.0 removes are replaced by their 0.28.0 forms), capability `net`, for the UTF-8 codec of `encoding.decode`
-and `strings.replicate`; it uses the bundled `http` and `uri` modules. From
-`jennifer`'s milestones: M28.57 (the error conventions) and M28.65 (transport
-failures as `net.NetError`, passed on).
+Floor `>=0.29.0`, capability `net`, for the declared return types of the
+exported functions (0.29.0), `http.sendBytes` and `time.unixMilliseconds`; it
+uses the bundled `http` and `uri` modules. From `jennifer`'s milestones:
+M28.57 (the error conventions) and M28.65 (transport failures as
+`net.NetError`, passed on).
