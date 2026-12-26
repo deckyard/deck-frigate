@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # frigate - white-box tests for the core topic, and the fake server the
 # other overlays use. Spliced into frigate_test.j via include.
 
 # a JWT for the fake: header, payload and signature in base64url
-def const TOKEN as string init "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJhZG1pbiJ9.c2lnbmF0dXJlLXRoYXQtaXMtZmFrZQ";
+def const TOKEN as string init "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9." +
+    "eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJhZG1pbiJ9.c2lnbmF0dXJlLXRoYXQtaXMtZmFrZQ";
 
 # an event and a review item id
 def const EVENT as string init "1794646971.714268-8qyqhn";
@@ -59,7 +60,8 @@ func startFake(answers as map of string to string) {
  *
  * @param srv {httpd.Server} the server
  * @param answers {map of string to string} the answers
- * @return {list of string} each request as `METHOD path?query|header=value|...|body`, with the headers Content-Type, Authorization and X-Cache-Bypass when sent
+ * @return {list of string} each request as `METHOD path?query|header=value|...|body`, with the
+ *   headers Content-Type, Authorization and X-Cache-Bypass when sent
  */
 func serveFake(srv as httpd.Server, answers as map of string to string) {
     def seen as list of string init [];
@@ -298,7 +300,8 @@ func testReadsBypassTheCache() {
         "GET /api/front/grid.jpg": "200\nContent-Type: image/jpeg\n\nJPEGDATA",
         "GET /api/exports/front_f9pg1a": answer(
             200,
-            '{"id":"front_f9pg1a","camera":"front","name":"x","date":1,"video_path":"","in_progress":false}'),
+            '{"id":"front_f9pg1a","camera":"front","name":"x","date":1,"video_path":"",' +
+                '"in_progress":false}'),
         "POST /api/events/" + EVENT + "/retain": answer(200, '{"success":true,"message":"ok"}')
     });
     def c as Client init fakeClient($f);
@@ -369,8 +372,10 @@ func testErrorBodies() {
         "GET /api/review/" + REVIEW: answer(500, '{"detail":"database is locked"}'),
         "GET /api/events": answer(
             422,
-            '{"detail":[{"type":"int_parsing","loc":["query","limit"],"msg":"Input should be a valid integer","input":"x"}]}'),
-        "GET /api/config": "401\nContent-Type: text/html\n\n<html><body>401 Authorization Required</body></html>",
+            '{"detail":[{"type":"int_parsing","loc":["query","limit"],"msg":"Input should be a ' +
+                'valid integer","input":"x"}]}'),
+        "GET /api/config": "401\nContent-Type: text/html\n\n<html><body>401 Authorization " +
+            "Required</body></html>",
         "GET /api/stats": answer(403, '{"success":false,"message":"Access denied"}')
     });
     def c as Client init fakeClient($f);
@@ -621,7 +626,8 @@ func cutShort(l as net.Listener) {
         $conn,
         encoding.encode(
             "utf-8",
-            "HTTP/1.1 200 OK\r\nContent-Type: image/jpeg\r\nContent-Length: 1000\r\n\r\n0123456789"));
+            "HTTP/1.1 200 OK\r\nContent-Type: image/jpeg\r\nContent-Length: 1000\r\n\r\n" +
+                "0123456789"));
     net.close($conn);
     return 0;
 }
@@ -643,4 +649,44 @@ func testClosedMidAnswerStaysClosed() {
     }
     task.wait($t);
     net.close($l);
+}
+
+func testUrlErrorsHideThePassword() {
+    for (def bad in [
+        "https://admin:s3cret@nvr.example.org:8971",
+        "https://admin:s3/cr@et@nvr.example.org/api",
+        "admin:s3cret@nvr.example.org"
+    ]) {
+        try {
+            client($bad);
+            missed($bad);
+        } catch (e) {
+            testing.assertEqual($e.kind, "frigate");
+            testing.assertContains($e.message, "***@nvr.example.org");
+            testing.assertFalse(strings.contains($e.message, "s3"));
+        }
+    }
+}
+
+func testIntegersOutsideInt64() {
+    def v as json.Value init json.decode('{"n": 9223372036854775808}');
+    try {
+        intAt($v, "/n");
+        missed("an integer past 64 bits");
+    } catch (e) {
+        testing.assertEqual($e.kind, "frigate");
+        testing.assertContains($e.message, "\"/n\" is out of range: 9223372036854775808");
+    }
+    testing.assertEqual(numAt($v, "/n"), 9223372036854775808.0);
+    # past the largest float
+    def digits as string init "1";
+    for (def i in 0..400) {
+        $digits = $digits + "0";
+    }
+    try {
+        numAt(json.decode('{"n": ' + $digits + '}'), "/n");
+        missed("a number past the largest float");
+    } catch (e) {
+        testing.assertEqual($e.kind, "frigate");
+    }
 }

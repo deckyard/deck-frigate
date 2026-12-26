@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # frigate - core: the client and its settings, signing in, the HTTP exchange
 # with its deadline and caps, errors, JSON readers, the server version and
@@ -17,7 +17,8 @@ export def const DEFAULT_MAX_MEDIA_BYTES as int init 268435456;
 
 # what an error message never shows: control characters and the bidi controls
 # that reorder a terminal line
-def const UNSHOWN as string init '[\x00-\x1f\x7f-\x9f\x{061c}\x{200b}-\x{200f}\x{2028}-\x{202e}\x{2060}-\x{2069}\x{feff}]';
+def const UNSHOWN as string init '[\x00-\x1f\x7f-\x9f\x{061c}\x{200b}-\x{200f}\x{2028}-\x{202e}' +
+    '\x{2060}-\x{2069}\x{feff}]';
 
 # a query parameter name: Frigate's are snake_case
 def const PARAM as string init '^[a-z][a-z0-9_]*$';
@@ -46,10 +47,13 @@ def const LOOPBACK as list of string init ["127.0.0.1", "localhost", "[::1]"];
  * sign in with `login` or `withToken`, change it with the `with*`
  * functions.
  *
- * @field baseUrl {string} the server's URL without a trailing slash and without `/api`, such as `https://nvr.example.org:8971`
- * @field token {string} the JWT sent as a bearer token, `""` when not signed in (the unauthenticated port 5000 needs none)
+ * @field baseUrl {string} the server's URL without a trailing slash and without `/api`, such as
+ *   `https://nvr.example.org:8971`
+ * @field token {string} the JWT sent as a bearer token, `""` when not signed in (the
+ *   unauthenticated port 5000 needs none)
  * @field tls {net.TLSOptions} certificate checks for an `https` URL
- * @field allowPlainHttp {bool} whether plain `http` to another machine is allowed (the password and token then cross the network in clear)
+ * @field allowPlainHttp {bool} whether plain `http` to another machine is allowed (the password and
+ *   token then cross the network in clear)
  * @field timeoutMs {int} how long one request may take
  * @field maxBytes {int} the largest JSON response read
  * @field maxMediaBytes {int} the largest image or video read
@@ -114,7 +118,8 @@ func failTimeout(message as string) {
  * @field kind {string} always "frigate.http"
  * @field message {string} `frigate: <request>: <why> (HTTP nnn)`
  * @field status {int} the HTTP status, such as 401, 404 or 422
- * @field fields {map of string to string} the validation errors of a 422 answer, `<where>.<name>` (such as `query.limit` or `body.subLabel`) -> its message; empty otherwise
+ * @field fields {map of string to string} the validation errors of a 422 answer, `<where>.<name>`
+ *   (such as `query.limit` or `body.subLabel`) -> its message; empty otherwise
  */
 export def struct HttpError {
     kind as string,
@@ -168,6 +173,16 @@ func shown(s as string) {
 }
 
 /**
+ * A URL quoted for an error message, its user name and password hidden.
+ *
+ * @param url {string} the URL
+ * @return {string} the URL in double quotes, `***` for what stands before an `@`
+ */
+func shownUrl(url as string) {
+    return shown(regex.replace('(?s)^([^/]*//)?.*@', $url, '$1***@'));
+}
+
+/**
  * Refuse an int outside a range.
  *
  * @param value {int} the value
@@ -214,7 +229,8 @@ func checkLabel(label as string) {
  */
 func checkItemId(id as string, what as string) {
     if (not regex.matches(ITEM_ID, $id)) {
-        fail($what + " is <unix time>-<suffix>, such as 1794646971.714268-8qyqhn, got " + shown($id));
+        fail($what + " is <unix time>-<suffix>, such as " +
+            "1794646971.714268-8qyqhn, got " + shown($id));
     }
 }
 
@@ -256,13 +272,15 @@ func stamp(t as float) {
  * Plain `http` to another machine is refused when a request is sent: add
  * `withPlainHttp` for a server on the LAN.
  *
- * @param baseUrl {string} the server's URL, such as `https://nvr.example.org:8971` or `http://localhost:5000`
+ * @param baseUrl {string} the server's URL, such as `https://nvr.example.org:8971` or
+ *   `http://localhost:5000`
  * @return {Client} the client
- * @throws {Error} kind "frigate" when the URL is not an absolute http(s) URL without query or fragment, or ends in `/api`
+ * @throws {Error} kind "frigate" when the URL is not an absolute http(s) URL without query or
+ *   fragment, or ends in `/api`
  * @example
  *   def c as frigate.Client init frigate.client("https://nvr.example.org:8971");
  */
-export func client(baseUrl as string) {
+export func client(baseUrl as string) as Client {
     def base as string init $baseUrl;
     while (strings.endsWith($base, "/")) {
         $base = $base[..len($base) - 1];
@@ -289,16 +307,18 @@ export func client(baseUrl as string) {
  */
 func checkUrlForm(baseUrl as string) {
     def m as regex.Match init regex.find(
-        '^(https?)://(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*)(:([0-9]{1,5}))?(/[A-Za-z0-9._~-]+)*/?$',
+        '^(https?)://(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?' +
+            '(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*)(:([0-9]{1,5}))?(/[A-Za-z0-9._~-]+)*/?$',
         $baseUrl);
     if ($m.start < 0 or regex.matches('/\.+(/|$)', $baseUrl) or
         ($m.groups[6] != "" and
         (convert.toInt($m.groups[6]) < 1 or convert.toInt($m.groups[6]) > 65535))) {
-        fail("a base URL is http(s)://host[:port][/path], port 1 to 65535, the path plain segments, got " +
-            shown($baseUrl));
+        fail("a base URL is http(s)://host[:port][/path], port 1 to 65535, the path plain " +
+            "segments, got " +
+            shownUrl($baseUrl));
     }
     if (strings.endsWith($baseUrl, "/api")) {
-        fail("the base URL is the server's root, without /api: got " + shown($baseUrl));
+        fail("the base URL is the server's root, without /api: got " + shownUrl($baseUrl));
     }
     return $m;
 }
@@ -326,7 +346,7 @@ func checkUrl(c as Client) {
  * @param c {Client} the client
  * @return {Client} the client
  */
-export func withPlainHttp(c as Client) {
+export func withPlainHttp(c as Client) as Client {
     $c.allowPlainHttp = true;
     return $c;
 }
@@ -344,7 +364,7 @@ export func withPlainHttp(c as Client) {
  * @example
  *   $c = frigate.withToken($c, os.getEnv("FRIGATE_TOKEN"));
  */
-export func withToken(c as Client, token as string) {
+export func withToken(c as Client, token as string) as Client {
     if (len($token) > MAX_TOKEN or not regex.matches(TOKEN_FORM, $token)) {
         fail("a token is a JWT: three base64url parts joined by dots");
     }
@@ -363,7 +383,7 @@ export func withToken(c as Client, token as string) {
  * @param tls {net.TLSOptions} the options (`caCert`, `skipVerify`)
  * @return {Client} the client
  */
-export func withTls(c as Client, tls as net.TLSOptions) {
+export func withTls(c as Client, tls as net.TLSOptions) as Client {
     $c.tls = $tls;
     return $c;
 }
@@ -375,7 +395,7 @@ export func withTls(c as Client, tls as net.TLSOptions) {
  * @param ms {int} 1000 to 86400000 milliseconds
  * @return {Client} the client
  */
-export func withTimeout(c as Client, ms as int) {
+export func withTimeout(c as Client, ms as int) as Client {
     checkRange($ms, 1000, 86400000, "the timeout");
     $c.timeoutMs = $ms;
     return $c;
@@ -388,7 +408,7 @@ export func withTimeout(c as Client, ms as int) {
  * @param most {int} 65536 to 268435456 bytes
  * @return {Client} the client
  */
-export func withMaxBytes(c as Client, most as int) {
+export func withMaxBytes(c as Client, most as int) as Client {
     checkRange($most, 65536, 268435456, "the largest response");
     $c.maxBytes = $most;
     return $c;
@@ -402,7 +422,7 @@ export func withMaxBytes(c as Client, most as int) {
  * @param most {int} 65536 to 2147483647 bytes
  * @return {Client} the client
  */
-export func withMaxMediaBytes(c as Client, most as int) {
+export func withMaxMediaBytes(c as Client, most as int) as Client {
     checkRange($most, 65536, 2147483647, "the largest image or video");
     $c.maxMediaBytes = $most;
     return $c;
@@ -666,7 +686,8 @@ func checkStatus(r as http.BytesResponse, what as string) {
  * `{loc, msg}`), each location joined with dots.
  *
  * @param v {json.Value} the answer
- * @return {map of string to string} location -> message, such as `query.limit` -> `Input should be a valid integer`
+ * @return {map of string to string} location -> message, such as `query.limit` ->
+ *   `Input should be a valid integer`
  */
 func fieldErrors(v as json.Value) {
     def fields as map of string to string init {};
@@ -733,6 +754,16 @@ func textAt(v as json.Value, ptr as string) {
 }
 
 /**
+ * Refuse an integer too large to hold.
+ *
+ * @param v {json.Value} the document
+ * @param ptr {string} the pointer to the integer
+ */
+func failRange(v as json.Value, ptr as string) {
+    fail(shown($ptr) + " is out of range: " + cleaned(json.encode(json.get($v, $ptr)), 40));
+}
+
+/**
  * An integer at a JSON pointer, 0 when absent or null.
  *
  * @param v {json.Value} the document
@@ -747,7 +778,11 @@ func intAt(v as json.Value, ptr as string) {
     if ($t != "int") {
         fail(shown($ptr) + " is a " + $t + ", not an integer");
     }
-    return json.asInt($v, $ptr);
+    try {
+        return json.asInt($v, $ptr);
+    } catch (e) {
+        failRange($v, $ptr);
+    }
 }
 
 /**
@@ -763,7 +798,12 @@ func numAt(v as json.Value, ptr as string) {
         return 0.0;
     }
     if ($t == "int") {
-        return convert.toFloat(json.asInt($v, $ptr));
+        try {
+            # through the digits: json.asInt refuses an integer past 64 bits
+            return convert.toFloat(json.encode(json.get($v, $ptr)));
+        } catch (e) {
+            failRange($v, $ptr);
+        }
     }
     if ($t != "float") {
         fail(shown($ptr) + " is a " + $t + ", not a number");
@@ -836,12 +876,14 @@ func listLength(v as json.Value, what as string) {
  * @param username {string} the user name
  * @param password {string} the password
  * @return {Client} the signed-in client
- * @throws {HttpError} kind "frigate.http" when the server refuses the name or password (status 401), is rate limiting sign-ins (429), or another status is not 2xx
- * @throws {Error} kind "frigate" when the server cannot be reached or sends no token
+ * @throws {HttpError} kind "frigate.http" when the server refuses the name or password (status
+ *   401), is rate limiting sign-ins (429), or another status is not 2xx
+ * @throws {Error} kind "frigate" when the user name is empty or the server sends no token; a
+ *   `net.NetError` (kind "net") when the server cannot be reached
  * @example
  *   $c = frigate.login($c, "admin", os.getEnv("FRIGATE_PASSWORD"));
  */
-export func login(c as Client, username as string, password as string) {
+export func login(c as Client, username as string, password as string) as Client {
     if ($username == "") {
         fail("login: the user name is empty");
     }
@@ -895,7 +937,8 @@ func tokenCookie(cookie as string) {
     }
     if (len($jwts) != 1) {
         fail(io.sprintf(
-            "login: the server set %d cookies holding a token, not one (is this the unauthenticated port 5000?)",
+            "login: the server set %d cookies holding a token, not one (is this the " +
+                "unauthenticated port 5000?)",
             len($jwts)));
     }
     return $jwts[0];
@@ -909,7 +952,7 @@ func tokenCookie(cookie as string) {
  * @throws {HttpError} kind "frigate.http" when the status is not 2xx
  * @throws {Error} kind "frigate" when the request fails
  */
-export func version(c as Client) {
+export func version(c as Client) as string {
     def r as http.BytesResponse init exchange(
         $c,
         "GET",
@@ -939,7 +982,7 @@ export func version(c as Client) {
  * @throws {HttpError} kind "frigate.http" when not signed in (401) or the status is not 2xx
  * @throws {Error} kind "frigate" when the request fails
  */
-export func profile(c as Client) {
+export func profile(c as Client) as Profile {
     def v as json.Value init request($c, "GET", "/profile", "", "profile");
     if (json.typeOf($v, "/username") != "string") {
         fail("profile: the server sent no user name");
@@ -978,14 +1021,19 @@ func checkCall(method as string, path as string) {
  * @throws {HttpError} kind "frigate.http" when the status is not 2xx
  * @throws {Error} kind "frigate" when the method or path is malformed, or the request fails
  * @example
- *   def tl as json.Value init frigate.call($c, "GET", "/timeline", ["camera=front", "limit=20"], json.decode("null"));
+ *   def tl as json.Value init frigate.call(
+ *       $c,
+ *       "GET",
+ *       "/timeline",
+ *       ["camera=front", "limit=20"],
+ *       json.decode("null"));
  */
 export func call(
     c as Client,
     method as string,
     path as string,
     query as list of string,
-    body as json.Value) {
+    body as json.Value) as json.Value {
     checkCall($method, $path);
     def payload as string init "";
     if (json.typeOf($body) != "null") {
@@ -1002,11 +1050,12 @@ export func call(
  * @param query {list of string} parameters as `name=value`
  * @return {bytes} the body
  * @throws {HttpError} kind "frigate.http" when the status is not 2xx
- * @throws {Error} kind "limit" when it is over the client's media cap; kind "frigate" when the path is malformed, the server sends JSON or HTML, or the request fails
+ * @throws {Error} kind "limit" when it is over the client's media cap; kind "frigate" when the path
+ *   is malformed, the server sends JSON or HTML, or the request fails
  * @example
  *   def grid as bytes init frigate.fetch($c, "/front/grid.jpg", []);
  */
-export func fetch(c as Client, path as string, query as list of string) {
+export func fetch(c as Client, path as string, query as list of string) as bytes {
     checkCall("GET", $path);
     return media($c, "/api" + $path + queryOf($query), "GET " + $path);
 }

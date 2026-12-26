@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # frigate - cameras: the configuration and camera names, live stats, the
 # latest frame, labels, switching camera features, and restarting the
@@ -36,7 +36,8 @@ def const PARTS as list of string init ["zone", "motion_mask", "object_mask"];
  * @field processFps {float} frames per second processed
  * @field detectionFps {float} object detections per second
  * @field detectionEnabled {bool} object detection is on
- * @field connection {string} the stream's state, such as `excellent`; `""` when the server does not say
+ * @field connection {string} the stream's state, such as `excellent`; `""` when the server does not
+ *   say
  * @field reconnects {int} reconnects in the last hour
  */
 export def struct CameraStats {
@@ -60,7 +61,7 @@ export def struct CameraStats {
  *   def cfg as json.Value init frigate.config($c);
  *   io.printf("%t\n", json.asBool($cfg, "/cameras/front/record/enabled"));
  */
-export func config(c as Client) {
+export func config(c as Client) as json.Value {
     def v as json.Value init request($c, "GET", "/config", "", "config");
     if (json.typeOf($v, "/cameras") != "map") {
         fail("config: the server returned no cameras");
@@ -76,7 +77,7 @@ export func config(c as Client) {
  * @throws {HttpError} kind "frigate.http" when the status is not 2xx
  * @throws {Error} kind "frigate" when the request fails
  */
-export func cameras(c as Client) {
+export func cameras(c as Client) as list of string {
     return lists.sort(json.keys(config($c), "/cameras"));
 }
 
@@ -85,11 +86,12 @@ export func cameras(c as Client) {
  * GPUs, uptime and version.
  *
  * @param c {Client} the client
- * @return {json.Value} the numbers, such as `/detectors/<name>/inference_speed` or `/service/uptime`
+ * @return {json.Value} the numbers, such as `/detectors/<name>/inference_speed` or
+ *   `/service/uptime`
  * @throws {HttpError} kind "frigate.http" when the status is not 2xx
  * @throws {Error} kind "frigate" when the request fails
  */
-export func stats(c as Client) {
+export func stats(c as Client) as json.Value {
     def v as json.Value init request($c, "GET", "/stats", "", "stats");
     if (json.typeOf($v) != "map") {
         fail("stats: the server returned no map");
@@ -109,7 +111,7 @@ export func stats(c as Client) {
  *       io.printf("%s|pad=12 %f|prec=1 fps %s\n", $s.name, $s.cameraFps, $s.connection);
  *   }
  */
-export func cameraStats(c as Client) {
+export func cameraStats(c as Client) as list of CameraStats {
     def v as json.Value init stats($c);
     def out as list of CameraStats init [];
     if (json.typeOf($v, "/cameras") != "map") {
@@ -142,12 +144,14 @@ export func cameraStats(c as Client) {
  * @param format {string} `jpg`, `png` or `webp`
  * @param height {int} the height in pixels, 0 for the detect size
  * @return {bytes} the image
- * @throws {HttpError} kind "frigate.http" when there is no such camera (404) or the status is not 2xx
- * @throws {Error} kind "limit" when it is over the media cap; kind "frigate" when an argument is malformed or the request fails
+ * @throws {HttpError} kind "frigate.http" when there is no such camera (404) or the status is not
+ *   2xx
+ * @throws {Error} kind "limit" when it is over the media cap; kind "frigate" when an argument is
+ *   malformed or the request fails
  * @example
  *   fs.writeBytes("front.jpg", frigate.latestFrame($c, "front", "jpg", 0));
  */
-export func latestFrame(c as Client, camera as string, format as string, height as int) {
+export func latestFrame(c as Client, camera as string, format as string, height as int) as bytes {
     checkName($camera, "a camera");
     checkFormat($format);
     checkRange($height, 0, 4320, "the height");
@@ -170,7 +174,7 @@ export func latestFrame(c as Client, camera as string, format as string, height 
  * @throws {HttpError} kind "frigate.http" when the status is not 2xx
  * @throws {Error} kind "frigate" when the camera is malformed or the request fails
  */
-export func labels(c as Client, camera as string) {
+export func labels(c as Client, camera as string) as list of string {
     def query as list of string init [];
     if ($camera != "") {
         checkName($camera, "a camera");
@@ -198,14 +202,18 @@ func checkTarget(camera as string) {
  *
  * @param c {Client} the client
  * @param camera {string} the camera, `*` for all
- * @param feature {string} `enabled`, `detect`, `motion`, `recordings`, `snapshots`, `audio`, `audio_transcription`, `notifications`, `review_alerts`, `review_detections`, `object_descriptions`, `review_descriptions`, `improve_contrast`, `ptz_autotracker` or `birdseye`
+ * @param feature {string} `enabled`, `detect`, `motion`, `recordings`, `snapshots`, `audio`,
+ *   `audio_transcription`, `notifications`, `review_alerts`, `review_detections`,
+ *   `object_descriptions`, `review_descriptions`, `improve_contrast`, `ptz_autotracker` or
+ *   `birdseye`
  * @param on {bool} true for on
- * @throws {HttpError} kind "frigate.http" when there is no such camera (404), the server refuses (400), the user is no admin (403), or the status is not 2xx
+ * @throws {HttpError} kind "frigate.http" when there is no such camera (404), the server refuses
+ *   (400), the user is no admin (403), or the status is not 2xx
  * @throws {Error} kind "frigate" when the camera or feature is malformed, or the request fails
  * @example
  *   frigate.switchCamera($c, "front", "detect", false);
  */
-export func switchCamera(c as Client, camera as string, feature as string, on as bool) {
+export func switchCamera(c as Client, camera as string, feature as string, on as bool) as null {
     checkTarget($camera);
     if (not lists.contains(SWITCHES, $feature)) {
         fail("a camera feature is one of " + strings.join(SWITCHES, ", ") + ", got " +
@@ -229,10 +237,16 @@ export func switchCamera(c as Client, camera as string, feature as string, on as
  * @param part {string} `zone`, `motion_mask` or `object_mask`
  * @param name {string} the zone's or mask's name in the configuration
  * @param on {bool} true for on
- * @throws {HttpError} kind "frigate.http" when there is no such camera (404), the server refuses (400), the user is no admin (403), or the status is not 2xx
+ * @throws {HttpError} kind "frigate.http" when there is no such camera (404), the server refuses
+ *   (400), the user is no admin (403), or the status is not 2xx
  * @throws {Error} kind "frigate" when an argument is malformed or the request fails
  */
-export func switchPart(c as Client, camera as string, part as string, name as string, on as bool) {
+export func switchPart(
+    c as Client,
+    camera as string,
+    part as string,
+    name as string,
+    on as bool) as null {
     checkName($camera, "a camera");
     if (not lists.contains(PARTS, $part)) {
         fail("a camera part is zone, motion_mask or object_mask, got " + shown($part));
@@ -268,6 +282,6 @@ func onOff(on as bool) {
  * @throws {HttpError} kind "frigate.http" when the user is no admin (403) or the status is not 2xx
  * @throws {Error} kind "frigate" when the request fails
  */
-export func restart(c as Client) {
+export func restart(c as Client) as null {
     command($c, "POST", "/restart", "", "restart");
 }

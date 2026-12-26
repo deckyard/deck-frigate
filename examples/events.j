@@ -1,7 +1,7 @@
 #!/usr/bin/env -S jennifer run
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 /**
  * events example: sign in to a Frigate server, list the alerts nobody has
@@ -15,9 +15,9 @@
  * runs it without a server.
  */
 
-use convert;
 use fs;
 use io;
+use math;
 use net;
 use os;
 use strings;
@@ -26,7 +26,8 @@ import "../src/frigate.j" as frigate;
 
 def args as list of string init os.ARGS;
 if (len($args) != 3) {
-    io.printf("usage: FRIGATE_PASSWORD=... [FRIGATE_CA=ca.pem | FRIGATE_INSECURE=1] jennifer run examples/events.j <url> <user>\n");
+    io.printf("usage: FRIGATE_PASSWORD=... [FRIGATE_CA=ca.pem | FRIGATE_INSECURE=1] jennifer run " +
+        "examples/events.j <url> <user>\n");
     exit 0;
 }
 
@@ -59,7 +60,7 @@ try {
             $e.camera,
             $e.id,
             $label,
-            convert.toInt($e.score * 100.0),
+            math.trunc($e.score * 100.0),
             $state);
     }
 } catch (e) {

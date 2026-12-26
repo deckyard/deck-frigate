@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # frigate - events: tracked objects (Frigate's events) with their snapshots,
 # thumbnails and clips, manual events, sub labels and retention; review
@@ -17,7 +17,8 @@ export def const MAX_SUB_LABEL as int init 100;
  * @field id {string} the event's id, such as `1794646971.714268-8qyqhn`
  * @field camera {string} the camera that saw it
  * @field label {string} what it is: `person`, `car`, ...
- * @field subLabel {string} a recognised face, plate owner or a label set by `setSubLabel`; `""` when none
+ * @field subLabel {string} a recognised face, plate owner or a label set by `setSubLabel`; `""`
+ *   when none
  * @field score {float} the best detection score, 0 to 1; 0 when the server sends none
  * @field startTime {float} when it was first seen, Unix seconds
  * @field endTime {float} when it was last seen, Unix seconds; 0 while it is still tracked
@@ -54,7 +55,8 @@ export def struct Event {
  * @field startTime {float} when it began, Unix seconds
  * @field endTime {float} when it ended, Unix seconds; 0 while it is going on
  * @field inProgress {bool} it is going on
- * @field reviewed {bool} the signed-in user marked it reviewed; false where the server does not say (`review` of one item)
+ * @field reviewed {bool} the signed-in user marked it reviewed; false where the server does not say
+ *   (`review` of one item)
  * @field events {list of string} the ids of the events in it
  * @field objects {list of string} what was seen, such as `person` or `person: alice`
  * @field zones {list of string} the zones entered
@@ -129,16 +131,20 @@ func eventFrom(v as json.Value) {
  * base64 JPEG in `raw`.
  *
  * @param c {Client} the client
- * @param query {list of string} parameters as `name=value`: `cameras=front,back`, `labels=person,car`, `zones=...`, `sub_labels=...`, `after=<unix>`, `before=<unix>`, `has_clip=1`, `has_snapshot=1`, `in_progress=0`, `min_score=0.7`, `favorites=1` (retained), `limit=100` (the server's default), `offset=...`, `sort=date_desc`, ...
+ * @param query {list of string} parameters as `name=value`: `cameras=front,back`,
+ *   `labels=person,car`, `zones=...`, `sub_labels=...`, `after=<unix>`, `before=<unix>`,
+ *   `has_clip=1`, `has_snapshot=1`, `in_progress=0`, `min_score=0.7`, `favorites=1` (retained),
+ *   `limit=100` (the server's default), `offset=...`, `sort=date_desc`, ...
  * @return {list of Event} the events
- * @throws {HttpError} kind "frigate.http" when the server refuses a parameter (422, with `fields`) or the status is not 2xx
+ * @throws {HttpError} kind "frigate.http" when the server refuses a parameter (422, with `fields`)
+ *   or the status is not 2xx
  * @throws {Error} kind "frigate" when a parameter is malformed or the request fails
  * @example
  *   for (def e in frigate.events($c, ["cameras=front", "labels=person", "limit=20"])) {
  *       io.printf("%s %s %f|prec=2\n", $e.id, $e.label, $e.score);
  *   }
  */
-export func events(c as Client, query as list of string) {
+export func events(c as Client, query as list of string) as list of Event {
     def q as list of string init $query;
     if (not hasParam($q, "include_thumbnails")) {
         $q[] = "include_thumbnails=0";
@@ -157,10 +163,11 @@ export func events(c as Client, query as list of string) {
  * @param c {Client} the client
  * @param id {string} the event's id
  * @return {Event} the event
- * @throws {HttpError} kind "frigate.http" when there is no such event (404) or the status is not 2xx
+ * @throws {HttpError} kind "frigate.http" when there is no such event (404) or the status is not
+ *   2xx
  * @throws {Error} kind "frigate" when the id is malformed or the request fails
  */
-export func event(c as Client, id as string) {
+export func event(c as Client, id as string) as Event {
     checkItemId($id, "an event id");
     return eventFrom(request($c, "GET", "/events/" + $id, "", "event " + $id));
 }
@@ -172,10 +179,11 @@ export func event(c as Client, id as string) {
  *
  * @param c {Client} the client
  * @param id {string} the event's id
- * @throws {HttpError} kind "frigate.http" when there is no such event (404), the user is no admin (403), or the status is not 2xx
+ * @throws {HttpError} kind "frigate.http" when there is no such event (404), the user is no admin
+ *   (403), or the status is not 2xx
  * @throws {Error} kind "frigate" when the id is malformed or the request fails
  */
-export func deleteEvent(c as Client, id as string) {
+export func deleteEvent(c as Client, id as string) as null {
     checkItemId($id, "an event id");
     command($c, "DELETE", "/events/" + $id, "", "delete event " + $id);
 }
@@ -188,10 +196,11 @@ export func deleteEvent(c as Client, id as string) {
  * @param c {Client} the client
  * @param id {string} the event's id
  * @param keep {bool} true to keep it, false to let retention remove it again
- * @throws {HttpError} kind "frigate.http" when there is no such event (404), the user is no admin (403), or the status is not 2xx
+ * @throws {HttpError} kind "frigate.http" when there is no such event (404), the user is no admin
+ *   (403), or the status is not 2xx
  * @throws {Error} kind "frigate" when the id is malformed or the request fails
  */
-export func retainEvent(c as Client, id as string, keep as bool) {
+export func retainEvent(c as Client, id as string, keep as bool) as null {
     checkItemId($id, "an event id");
     def method as string init "DELETE";
     if ($keep) {
@@ -209,10 +218,12 @@ export func retainEvent(c as Client, id as string, keep as bool) {
  * @param id {string} the event's id
  * @param subLabel {string} the sub label, 1 to `MAX_SUB_LABEL` characters; `""` clears it
  * @param score {float} how sure, above 0 to 1; 0 to send none
- * @throws {HttpError} kind "frigate.http" when there is no such event (404), the user is no admin (403), or the status is not 2xx
- * @throws {Error} kind "frigate" when the id, sub label or score is out of range, or the request fails
+ * @throws {HttpError} kind "frigate.http" when there is no such event (404), the user is no admin
+ *   (403), or the status is not 2xx
+ * @throws {Error} kind "frigate" when the id, sub label or score is out of range, or the request
+ *   fails
  */
-export func setSubLabel(c as Client, id as string, subLabel as string, score as float) {
+export func setSubLabel(c as Client, id as string, subLabel as string, score as float) as null {
     checkItemId($id, "an event id");
     if (len($subLabel) > MAX_SUB_LABEL) {
         fail(io.sprintf(
@@ -243,12 +254,15 @@ export func setSubLabel(c as Client, id as string, subLabel as string, score as 
  *
  * @param c {Client} the client
  * @param camera {string} the camera
- * @param label {string} its label, such as `doorbell` or `traffic light`: 1 to 64 letters, digits, `_` and `-`, words split by single spaces (sent percent-encoded)
+ * @param label {string} its label, such as `doorbell` or `traffic light`: 1 to 64 letters, digits,
+ *   `_` and `-`, words split by single spaces (sent percent-encoded)
  * @param subLabel {string} a sub label, `""` for none
  * @param seconds {int} how long it lasts, 1 to 86400; 0 to keep it open until `endEvent`
  * @return {string} the new event's id
- * @throws {HttpError} kind "frigate.http" when there is no such camera (404), the user is no admin (403), or the status is not 2xx
- * @throws {Error} kind "frigate" when the camera, label or duration is malformed, or the request fails
+ * @throws {HttpError} kind "frigate.http" when there is no such camera (404), the user is no admin
+ *   (403), or the status is not 2xx
+ * @throws {Error} kind "frigate" when the camera, label or duration is malformed, or the request
+ *   fails
  * @example
  *   def id as string init frigate.createEvent($c, "front", "doorbell", "", 30);
  */
@@ -257,7 +271,7 @@ export func createEvent(
     camera as string,
     label as string,
     subLabel as string,
-    seconds as int) {
+    seconds as int) as string {
     checkName($camera, "a camera");
     checkLabel($label);
     checkRange($seconds, 0, 86400, "the duration in seconds");
@@ -307,10 +321,11 @@ func eventPath(camera as string, label as string) {
  *
  * @param c {Client} the client
  * @param id {string} the event's id
- * @throws {HttpError} kind "frigate.http" when there is no such event (404), the user is no admin (403), or the status is not 2xx
+ * @throws {HttpError} kind "frigate.http" when there is no such event (404), the user is no admin
+ *   (403), or the status is not 2xx
  * @throws {Error} kind "frigate" when the id is malformed or the request fails
  */
-export func endEvent(c as Client, id as string) {
+export func endEvent(c as Client, id as string) as null {
     checkItemId($id, "an event id");
     command($c, "PUT", "/events/" + $id + "/end", '{}', "end event " + $id);
 }
@@ -321,10 +336,12 @@ export func endEvent(c as Client, id as string) {
  * @param c {Client} the client
  * @param id {string} the event's id
  * @return {bytes} the JPEG
- * @throws {HttpError} kind "frigate.http" when there is no such event or snapshot (404) or the status is not 2xx
- * @throws {Error} kind "limit" when it is over the media cap; kind "frigate" when the id is malformed or the request fails
+ * @throws {HttpError} kind "frigate.http" when there is no such event or snapshot (404) or the
+ *   status is not 2xx
+ * @throws {Error} kind "limit" when it is over the media cap; kind "frigate" when the id is
+ *   malformed or the request fails
  */
-export func eventSnapshot(c as Client, id as string) {
+export func eventSnapshot(c as Client, id as string) as bytes {
     checkItemId($id, "an event id");
     return media($c, "/api/events/" + $id + "/snapshot.jpg", "snapshot of event " + $id);
 }
@@ -336,10 +353,12 @@ export func eventSnapshot(c as Client, id as string) {
  * @param id {string} the event's id
  * @param format {string} `jpg`, `png` or `webp`
  * @return {bytes} the image
- * @throws {HttpError} kind "frigate.http" when there is no such event (404) or the status is not 2xx
- * @throws {Error} kind "limit" when it is over the media cap; kind "frigate" when the id or format is malformed or the request fails
+ * @throws {HttpError} kind "frigate.http" when there is no such event (404) or the status is not
+ *   2xx
+ * @throws {Error} kind "limit" when it is over the media cap; kind "frigate" when the id or format
+ *   is malformed or the request fails
  */
-export func eventThumbnail(c as Client, id as string, format as string) {
+export func eventThumbnail(c as Client, id as string, format as string) as bytes {
     checkItemId($id, "an event id");
     checkFormat($format);
     return media($c, "/api/events/" + $id + "/thumbnail." + $format, "thumbnail of event " + $id);
@@ -363,10 +382,12 @@ func checkFormat(format as string) {
  * @param id {string} the event's id
  * @param padding {int} seconds of recording added before and after, 0 to 3600
  * @return {bytes} the MP4
- * @throws {HttpError} kind "frigate.http" when there is no such event or no recording of it (404, 400) or the status is not 2xx
- * @throws {Error} kind "limit" when it is over the media cap; kind "frigate" when the id is malformed or the request fails
+ * @throws {HttpError} kind "frigate.http" when there is no such event or no recording of it (404,
+ *   400) or the status is not 2xx
+ * @throws {Error} kind "limit" when it is over the media cap; kind "frigate" when the id is
+ *   malformed or the request fails
  */
-export func eventClip(c as Client, id as string, padding as int) {
+export func eventClip(c as Client, id as string, padding as int) as bytes {
     checkItemId($id, "an event id");
     checkRange($padding, 0, 3600, "the padding in seconds");
     return media(
@@ -405,16 +426,19 @@ func reviewFrom(v as json.Value) {
  * Review items, newest first, filtered by the server.
  *
  * @param c {Client} the client
- * @param query {list of string} parameters as `name=value`: `cameras=front`, `labels=person`, `zones=...`, `severity=alert` or `detection`, `reviewed=0` or `1`, `after=<unix>`, `before=<unix>`, `limit=...`
+ * @param query {list of string} parameters as `name=value`: `cameras=front`, `labels=person`,
+ *   `zones=...`, `severity=alert` or `detection`, `reviewed=0` or `1`, `after=<unix>`,
+ *   `before=<unix>`, `limit=...`
  * @return {list of Review} the items
- * @throws {HttpError} kind "frigate.http" when the server refuses a parameter (422, with `fields`) or the status is not 2xx
+ * @throws {HttpError} kind "frigate.http" when the server refuses a parameter (422, with `fields`)
+ *   or the status is not 2xx
  * @throws {Error} kind "frigate" when a parameter is malformed or the request fails
  * @example
  *   for (def r in frigate.reviews($c, ["severity=alert", "reviewed=0"])) {
  *       io.printf("%s %s %a\n", $r.camera, $r.id, $r.objects);
  *   }
  */
-export func reviews(c as Client, query as list of string) {
+export func reviews(c as Client, query as list of string) as list of Review {
     def v as json.Value init request($c, "GET", "/review" + queryOf($query), "", "review items");
     def out as list of Review init [];
     for (def i in 0..listLength($v, "review items")) {
@@ -432,7 +456,7 @@ export func reviews(c as Client, query as list of string) {
  * @throws {HttpError} kind "frigate.http" when there is no such item (404) or the status is not 2xx
  * @throws {Error} kind "frigate" when the id is malformed or the request fails
  */
-export func review(c as Client, id as string) {
+export func review(c as Client, id as string) as Review {
     checkItemId($id, "a review item id");
     return reviewFrom(request($c, "GET", "/review/" + $id, "", "review item " + $id));
 }
@@ -444,9 +468,10 @@ export func review(c as Client, id as string) {
  * @param ids {list of string} the items' ids, 1 to 1000
  * @param reviewed {bool} true for reviewed
  * @throws {HttpError} kind "frigate.http" when the status is not 2xx
- * @throws {Error} kind "frigate" when an id is malformed, the list is empty or too long, or the request fails
+ * @throws {Error} kind "frigate" when an id is malformed, the list is empty or too long, or the
+ *   request fails
  */
-export func markReviewed(c as Client, ids as list of string, reviewed as bool) {
+export func markReviewed(c as Client, ids as list of string, reviewed as bool) as null {
     checkRange(len($ids), 1, 1000, "the number of review items");
     for (def id in $ids) {
         checkItemId($id, "a review item id");

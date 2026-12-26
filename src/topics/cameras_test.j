@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # frigate - white-box tests for the cameras topic. Spliced into
 # frigate_test.j via include.
@@ -9,10 +9,13 @@ func testConfigCamerasAndStats() {
     def f as Fake init startFake({
         "GET /api/config": answer(
             200,
-            '{"version":"0.18-0","cameras":{"front":{"record":{"enabled":true}},"back":{"record":{"enabled":false}}}}'),
+            '{"version":"0.18-0","cameras":{"front":{"record":{"enabled":true}},' +
+                '"back":{"record":{"enabled":false}}}}'),
         "GET /api/stats": answer(
             200,
-            '{"cameras":{"front":{"camera_fps":5.1,"process_fps":5,"detection_fps":0.0,"detection_enabled":false,"connection_quality":"excellent","reconnects_last_hour":2}},"service":{"uptime":42}}'),
+            '{"cameras":{"front":{"camera_fps":5.1,"process_fps":5,"detection_fps":0.0,' +
+                '"detection_enabled":false,"connection_quality":"excellent",' +
+                '"reconnects_last_hour":2}},"service":{"uptime":42}}'),
         "GET /api/labels": answer(200, '["person","car"]'),
         "GET /api/labels?camera=front": answer(200, '["person"]')
     });

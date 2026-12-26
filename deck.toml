@@ -1,6 +1,6 @@
 [package]
 name = "@deckyard/frigate"
-version = "0.6.0"
+version = "0.7.0"
 description = "Frigate NVR REST API: events, review items, recordings, clips and snapshots, exports, camera switches, config and stats"
 license = "LGPL-3.0-only"
 authors = ["mplx <mplx@jennifer-lang.dev>"]
@@ -15,4 +15,4 @@ homepage = "https://github.com/deckyard/deck-frigate"
 manual = "https://deckyard.github.io/deck-frigate/"
 
 [engines]
-jennifer = ">=0.28.0"
+jennifer = ">=0.29.0"

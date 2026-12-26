@@ -1,13 +1,14 @@
 #!/usr/bin/env -S jennifer run
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 /**
  * export example: save the last minutes of a camera's recording as an
  * export, wait for the server to write it, and download the MP4.
  *
- *   FRIGATE_PASSWORD=... jennifer run examples/export.j https://nvr.example.org:8971 admin front 5 front.mp4
+ *   FRIGATE_PASSWORD=... jennifer run examples/export.j \
+ *       https://nvr.example.org:8971 admin front 5 front.mp4
  *
  * The export stays on the server (Exports in the UI) until deleted.
  * With a certificate from a private CA, point FRIGATE_CA at the CA's PEM
@@ -27,7 +28,8 @@ import "../src/frigate.j" as frigate;
 
 def args as list of string init os.ARGS;
 if (len($args) != 6) {
-    io.printf("usage: FRIGATE_PASSWORD=... [FRIGATE_CA=ca.pem | FRIGATE_INSECURE=1] jennifer run examples/export.j <url> <user> <camera> <minutes> <file.mp4>\n");
+    io.printf("usage: FRIGATE_PASSWORD=... [FRIGATE_CA=ca.pem | FRIGATE_INSECURE=1] jennifer run " +
+        "examples/export.j <url> <user> <camera> <minutes> <file.mp4>\n");
     exit 0;
 }
 

@@ -1,24 +1,35 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # frigate - white-box tests for the recordings topic. Spliced into
 # frigate_test.j via include.
 
 # an export as `GET /exports/<id>` sent it (Frigate 0.18.2)
-def const EXPORT_DONE as string init '{"id":"front_f9pg1a","camera":"front","name":"probe","date":1794646939,"video_path":"/media/frigate/exports/front_20261114_090219-20261114_090249_f9pg1a.mp4","thumb_path":"/media/frigate/clips/export/front_f9pg1a.webp","in_progress":false,"export_case":null}';
+def const EXPORT_DONE as string init '{"id":"front_f9pg1a","camera":"front","name":"probe",' +
+    '"date":1794646939,"video_path":"/media/frigate/exports/' +
+    'front_20261114_090219-20261114_090249_f9pg1a.mp4",' +
+    '"thumb_path":"/media/frigate/clips/export/front_f9pg1a.webp","in_progress":false,' +
+    '"export_case":null}';
 
 # the same export while it is written
-def const EXPORT_BUSY as string init '{"id":"front_f9pg1a","camera":"front","name":"probe","date":1794646939,"video_path":"/media/frigate/exports/front_20261114_090219-20261114_090249_f9pg1a.mp4","thumb_path":"","in_progress":true,"export_case":null}';
+def const EXPORT_BUSY as string init '{"id":"front_f9pg1a","camera":"front","name":"probe",' +
+    '"date":1794646939,"video_path":"/media/frigate/exports/' +
+    'front_20261114_090219-20261114_090249_f9pg1a.mp4","thumb_path":"","in_progress":true,' +
+    '"export_case":null}';
 
 func testRecordingsAndHours() {
     def f as Fake init startFake({
         "GET /api/front/recordings?after=1794646900&before=1794647000.5": answer(
             200,
-            '[{"id":"1794646944.0-638zgj","start_time":1794646944,"end_time":1794646954,"segment_size":0.54,"motion":367,"objects":0,"duration":10.0,"motion_heatmap":{"0":19}}]'),
+            '[{"id":"1794646944.0-638zgj","start_time":1794646944,"end_time":1794646954,' +
+                '"segment_size":0.54,"motion":367,"objects":0,"duration":10.0,' +
+                '"motion_heatmap":{"0":19}}]'),
         "GET /api/front/recordings/summary?timezone=utc": answer(
             200,
-            '[{"events":1,"hours":[{"hour":"09","events":1,"motion":2074,"objects":3,"duration":40},{"hour":"23","events":0,"motion":0,"objects":0,"duration":3600}],"day":"2026-11-14"}]'),
+            '[{"events":1,"hours":[{"hour":"09","events":1,"motion":2074,"objects":3,' +
+                '"duration":40},{"hour":"23","events":0,"motion":0,"objects":0,"duration":3600}],' +
+                '"day":"2026-11-14"}]'),
         "GET /api/back/recordings/summary?timezone=utc": answer(
             200,
             '[{"hours":[{"hour":"24","events":0}],"day":"2026-11-14"}]')
@@ -64,7 +75,8 @@ func testRecordingsAndHours() {
 func testRecordingsSpanIsSixHours() {
     def f as Fake init startFake({
         "GET /api/front/recordings?after=1794600000&before=1794621600": answer(200, "[]"),
-        "GET /api/front/start/1794600000/end/1794686400/clip.mp4": "200\nContent-Type: video/mp4\n\nMP4"
+        "GET /api/front/start/1794600000/end/1794686400/clip.mp4": "200\nContent-Type: " +
+            "video/mp4\n\nMP4"
     });
     def c as Client init fakeClient($f);
     testing.assertEqual(MAX_RECORDINGS_SPAN_SECONDS, 21600);
@@ -95,7 +107,8 @@ func testStorage() {
     def f as Fake init startFake({
         "GET /api/recordings/storage": answer(
             200,
-            '{"front":{"usage":24.59,"bandwidth":0,"usage_percent":0.412},"back":{"usage":1,"bandwidth":120.5,"usage_percent":2}}')
+            '{"front":{"usage":24.59,"bandwidth":0,"usage_percent":0.412},"back":{"usage":1,' +
+                '"bandwidth":120.5,"usage_percent":2}}')
     });
     def got as list of Storage init storage(fakeClient($f));
     testing.assertEqual(len($got), 2);
@@ -109,8 +122,10 @@ func testStorage() {
 
 func testClipsAndFrames() {
     def f as Fake init startFake({
-        "GET /api/front/start/1794646944/end/1794646964.25/clip.mp4": "200\nContent-Type: video/mp4\n\nMP4",
-        "GET /api/front/recordings/1794646950/snapshot.png?height=120": "200\nContent-Type: image/png\n\nPNG",
+        "GET /api/front/start/1794646944/end/1794646964.25/clip.mp4": "200\nContent-Type: " +
+            "video/mp4\n\nMP4",
+        "GET /api/front/recordings/1794646950/snapshot.png?height=120": "200\nContent-Type: " +
+            "image/png\n\nPNG",
         "GET /api/front/recordings/1794646950/snapshot.jpg": "200\nContent-Type: image/jpeg\n\nJPG",
         "GET /api/front/start/1000/end/1010/clip.mp4": answer(
             400,
@@ -162,17 +177,18 @@ func testExports() {
     def f as Fake init startFake({
         "POST /api/export/front/start/1794646939/end/1794646969": answer(
             202,
-            '{"success":true,"message":"Export queued.","export_id":"front_f9pg1a","status":"queued"}'),
+            '{"success":true,"message":"Export queued.","export_id":"front_f9pg1a",' +
+                '"status":"queued"}'),
         "POST /api/export/back/start/1794646939/end/1794646969": answer(
             400,
             '{"success":false,"message":"No recordings found for time range"}'),
         "GET /api/exports": answer(200, "[" + EXPORT_DONE + "]"),
-        "GET /api/exports?cameras=front%2Cback&start_date=1794646900&end_date=1794647000.5&export_case_id=case_1": answer(
-            200,
-            "[]"),
+        "GET /api/exports?cameras=front%2Cback&start_date=1794646900&end_date=1794647000.5&" +
+            "export_case_id=case_1": answer(200, "[]"),
         "GET /api/exports/front_f9pg1a": answer(200, EXPORT_DONE),
         "GET /api/exports/busy": answer(200, EXPORT_BUSY),
-        "GET /exports/front_20261114_090219-20261114_090249_f9pg1a.mp4": "200\nContent-Type: video/mp4\n\nEXPORTED",
+        "GET /exports/front_20261114_090219-20261114_090249_f9pg1a.mp4": "200\nContent-Type: " +
+            "video/mp4\n\nEXPORTED",
         "POST /api/exports/delete": answer(
             200,
             '{"success":true,"message":"Successfully deleted exports."}')

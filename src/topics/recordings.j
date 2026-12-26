@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # frigate - recordings: recorded segments and their hourly summary, clips
 # and frames cut from them, storage use, and exports (start, list, wait,
@@ -89,7 +89,8 @@ export def struct Storage {
  * @field camera {string} the camera
  * @field name {string} its name
  * @field date {float} the start of the stretch, Unix seconds
- * @field videoPath {string} the file on the server, such as `/media/frigate/exports/front_20261114_090219-20261114_090249_f9pg1a.mp4`
+ * @field videoPath {string} the file on the server, such as
+ *   `/media/frigate/exports/front_20261114_090219-20261114_090249_f9pg1a.mp4`
  * @field inProgress {bool} it is still being written; `exportFile` waits for false
  */
 export def struct Export {
@@ -124,15 +125,25 @@ func checkSpan(start as float, end as float) {
  * @param c {Client} the client
  * @param camera {string} the camera
  * @param after {float} the start, Unix seconds
- * @param before {float} the end, Unix seconds; at most `MAX_RECORDINGS_SPAN_SECONDS` (6 hours) after the start, so a day takes four calls
+ * @param before {float} the end, Unix seconds; at most `MAX_RECORDINGS_SPAN_SECONDS` (6 hours)
+ *   after the start, so a day takes four calls
  * @return {list of Recording} the segments
  * @throws {HttpError} kind "frigate.http" when the status is not 2xx
- * @throws {Error} kind "frigate" when the camera is malformed, the range reversed or over 6 hours, or the request fails
+ * @throws {Error} kind "frigate" when the camera is malformed, the range reversed or over 6 hours,
+ *   or the request fails
  * @example
  *   def now as float init convert.toFloat(time.unix(time.now()));
- *   def hour as list of frigate.Recording init frigate.recordings($c, "front", $now - 3600.0, $now);
+ *   def hour as list of frigate.Recording init frigate.recordings(
+ *       $c,
+ *       "front",
+ *       $now - 3600.0,
+ *       $now);
  */
-export func recordings(c as Client, camera as string, after as float, before as float) {
+export func recordings(
+    c as Client,
+    camera as string,
+    after as float,
+    before as float) as list of Recording {
     checkName($camera, "a camera");
     checkSpan($after, $before);
     if ($before - $after > convert.toFloat(MAX_RECORDINGS_SPAN_SECONDS)) {
@@ -174,7 +185,7 @@ export func recordings(c as Client, camera as string, after as float, before as 
  * @throws {HttpError} kind "frigate.http" when the status is not 2xx
  * @throws {Error} kind "frigate" when the camera is malformed or the request fails
  */
-export func recordingHours(c as Client, camera as string) {
+export func recordingHours(c as Client, camera as string) as list of RecordingHour {
     checkName($camera, "a camera");
     def what as string init "recording summary of " + shown($camera);
     def v as json.Value init request(
@@ -216,7 +227,7 @@ export func recordingHours(c as Client, camera as string) {
  * @throws {HttpError} kind "frigate.http" when the user is no admin (403) or the status is not 2xx
  * @throws {Error} kind "frigate" when the request fails
  */
-export func storage(c as Client) {
+export func storage(c as Client) as list of Storage {
     def v as json.Value init request($c, "GET", "/recordings/storage", "", "storage");
     if (json.typeOf($v) != "map") {
         fail("storage: the server returned no map of cameras");
@@ -245,12 +256,14 @@ export func storage(c as Client) {
  * @param start {float} the start, Unix seconds
  * @param end {float} the end, Unix seconds; at most `MAX_SPAN_SECONDS` after the start
  * @return {bytes} the MP4
- * @throws {HttpError} kind "frigate.http" when nothing was recorded then (400) or the status is not 2xx
- * @throws {Error} kind "limit" when it is over the media cap; kind "frigate" when the camera or range is malformed, or the request fails
+ * @throws {HttpError} kind "frigate.http" when nothing was recorded then (400) or the status is not
+ *   2xx
+ * @throws {Error} kind "limit" when it is over the media cap; kind "frigate" when the camera or
+ *   range is malformed, or the request fails
  * @example
  *   fs.writeBytes("front.mp4", frigate.recordingClip($c, "front", $t - 30.0, $t + 30.0));
  */
-export func recordingClip(c as Client, camera as string, start as float, end as float) {
+export func recordingClip(c as Client, camera as string, start as float, end as float) as bytes {
     checkName($camera, "a camera");
     checkSpan($start, $end);
     return media(
@@ -265,18 +278,21 @@ export func recordingClip(c as Client, camera as string, start as float, end as 
  * @param c {Client} the client
  * @param camera {string} the camera
  * @param at {float} the moment, Unix seconds
- * @param format {string} `jpg` or `png` (Frigate renders no other here: it answers `webp` with a JPEG)
+ * @param format {string} `jpg` or `png` (Frigate renders no other here: it answers `webp` with a
+ *   JPEG)
  * @param height {int} the height in pixels, 0 for the recorded size
  * @return {bytes} the image
- * @throws {HttpError} kind "frigate.http" when nothing was recorded then (404) or the status is not 2xx
- * @throws {Error} kind "limit" when it is over the media cap; kind "frigate" when an argument is malformed or the request fails
+ * @throws {HttpError} kind "frigate.http" when nothing was recorded then (404) or the status is not
+ *   2xx
+ * @throws {Error} kind "limit" when it is over the media cap; kind "frigate" when an argument is
+ *   malformed or the request fails
  */
 export func recordingFrame(
     c as Client,
     camera as string,
     at as float,
     format as string,
-    height as int) {
+    height as int) as bytes {
     checkName($camera, "a camera");
     checkTime($at, "the moment");
     if (not lists.contains(["jpg", "png"], $format)) {
@@ -334,7 +350,8 @@ func checkExportId(id as string) {
  * @param end {float} the end, Unix seconds; at most `MAX_SPAN_SECONDS` after the start
  * @param name {string} a name for it, at most 256 characters; `""` lets the server choose
  * @return {string} the export's id
- * @throws {HttpError} kind "frigate.http" when nothing was recorded then (400), there is no such camera (404), or the status is not 2xx
+ * @throws {HttpError} kind "frigate.http" when nothing was recorded then (400), there is no such
+ *   camera (404), or the status is not 2xx
  * @throws {Error} kind "frigate" when an argument is malformed or the request fails
  * @example
  *   def id as string init frigate.startExport($c, "front", $t - 60.0, $t + 60.0, "parcel");
@@ -345,7 +362,7 @@ export func startExport(
     camera as string,
     start as float,
     end as float,
-    name as string) {
+    name as string) as string {
     checkName($camera, "a camera");
     checkSpan($start, $end);
     if (len($name) > 256) {
@@ -374,17 +391,20 @@ export func startExport(
  * the server.
  *
  * @param c {Client} the client
- * @param query {list of string} parameters as `name=value`, `[]` for all: `cameras=front,back`, `start_date=<unix>` and `end_date=<unix>` (by the export's start), `export_case_id=...`
+ * @param query {list of string} parameters as `name=value`, `[]` for all: `cameras=front,back`,
+ *   `start_date=<unix>` and `end_date=<unix>` (by the export's start), `export_case_id=...`
  * @return {list of Export} the exports
- * @throws {HttpError} kind "frigate.http" when the server refuses a parameter (422, with `fields`) or the status is not 2xx
+ * @throws {HttpError} kind "frigate.http" when the server refuses a parameter (422, with `fields`)
+ *   or the status is not 2xx
  * @throws {Error} kind "frigate" when a parameter is malformed or the request fails
  * @example
  *   def since as int init time.unix(time.now()) - 86400;
- *   for (def e in frigate.exports($c, ["cameras=front", "start_date=" + convert.toString($since)])) {
+ *   def q as list of string init ["cameras=front", "start_date=" + convert.toString($since)];
+ *   for (def e in frigate.exports($c, $q)) {
  *       io.printf("%s %s\n", $e.id, $e.name);
  *   }
  */
-export func exports(c as Client, query as list of string) {
+export func exports(c as Client, query as list of string) as list of Export {
     def v as json.Value init request($c, "GET", "/exports" + queryOf($query), "", "exports");
     def out as list of Export init [];
     for (def i in 0..listLength($v, "exports")) {
@@ -399,10 +419,11 @@ export func exports(c as Client, query as list of string) {
  * @param c {Client} the client
  * @param id {string} the export's id
  * @return {Export} the export
- * @throws {HttpError} kind "frigate.http" when there is no such export (404) or the status is not 2xx
+ * @throws {HttpError} kind "frigate.http" when there is no such export (404) or the status is not
+ *   2xx
  * @throws {Error} kind "frigate" when the id is malformed or the request fails
  */
-export func exportInfo(c as Client, id as string) {
+export func exportInfo(c as Client, id as string) as Export {
     checkExportId($id);
     return exportFrom(request($c, "GET", "/exports/" + $id, "", "export " + $id));
 }
@@ -414,10 +435,12 @@ export func exportInfo(c as Client, id as string) {
  * @param id {string} the export's id
  * @param ms {int} how long to wait, 1000 to 86400000 milliseconds
  * @return {Export} the finished export
- * @throws {HttpError} kind "frigate.http" when there is no such export (404; also when it failed, which removes it) or the status is not 2xx
- * @throws {Error} kind "timeout" when it is still being written after `ms`; kind "frigate" when the id is malformed or a request fails
+ * @throws {HttpError} kind "frigate.http" when there is no such export (404; also when it failed,
+ *   which removes it) or the status is not 2xx
+ * @throws {Error} kind "timeout" when it is still being written after `ms`; kind "frigate" when the
+ *   id is malformed or a request fails
  */
-export func waitExport(c as Client, id as string, ms as int) {
+export func waitExport(c as Client, id as string, ms as int) as Export {
     checkExportId($id);
     checkRange($ms, 1000, 86400000, "the wait");
     def started as int init time.unixMilliseconds(time.now());
@@ -446,11 +469,12 @@ export func waitExport(c as Client, id as string, ms as int) {
  * @param e {Export} the export, finished
  * @return {bytes} the MP4
  * @throws {HttpError} kind "frigate.http" when the file is gone (404) or the status is not 2xx
- * @throws {Error} kind "limit" when it is over the media cap; kind "frigate" when the export is still being written, its path is not in the exports directory, or the request fails
+ * @throws {Error} kind "limit" when it is over the media cap; kind "frigate" when the export is
+ *   still being written, its path is not in the exports directory, or the request fails
  * @example
  *   fs.writeBytes("parcel.mp4", frigate.exportFile($c, frigate.waitExport($c, $id, 600000)));
  */
-export func exportFile(c as Client, e as Export) {
+export func exportFile(c as Client, e as Export) as bytes {
     if ($e.inProgress) {
         fail("export " + shown($e.id) + " is still being written: waitExport first");
     }
@@ -468,10 +492,12 @@ export func exportFile(c as Client, e as Export) {
  *
  * @param c {Client} the client
  * @param ids {list of string} the exports' ids, 1 to 1000
- * @throws {HttpError} kind "frigate.http" when one does not exist (404), one is still being written (400), the user is no admin (403), or the status is not 2xx
- * @throws {Error} kind "frigate" when an id is malformed, the list is empty or too long, or the request fails
+ * @throws {HttpError} kind "frigate.http" when one does not exist (404), one is still being written
+ *   (400), the user is no admin (403), or the status is not 2xx
+ * @throws {Error} kind "frigate" when an id is malformed, the list is empty or too long, or the
+ *   request fails
  */
-export func deleteExports(c as Client, ids as list of string) {
+export func deleteExports(c as Client, ids as list of string) as null {
     checkRange(len($ids), 1, 1000, "the number of exports");
     for (def id in $ids) {
         checkExportId($id);

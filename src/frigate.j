@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 # pragma-jennifer-capability: net
 
 /**
@@ -17,8 +17,8 @@
  * images and video); plain `http` is refused except to this machine unless
  * allowed. A request the server refused throws `HttpError` (kind
  * `frigate.http`) with its `status` and validation `fields`; a response
- * over a cap (or nested past the JSON decoder's caps) is kind `"limit"`, a deadline that passed kind `"timeout"`, a
- * connection the server closed mid-answer kind `"closed"`, a network
+ * over a cap (or nested past the JSON decoder's caps) is kind `"limit"`, a deadline that passed
+ * kind `"timeout"`, a connection the server closed mid-answer kind `"closed"`, a network
  * failure (refused, reset, unreachable, DNS, TLS) kind `"net"`, the
  * `net.NetError` that `http` threw; every other failure is
  * `Error{kind: "frigate"}`.

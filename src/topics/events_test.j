@@ -1,19 +1,33 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 # frigate - white-box tests for the events topic. Spliced into
 # frigate_test.j via include.
 
 # an event as `GET /events/<id>` sent it (Frigate 0.18.2)
-def const EVENT_JSON as string init '{"id":"1794646971.714268-8qyqhn","label":"person","sub_label":"tester","camera":"front","start_time":1794646966.714268,"end_time":1794646991.714268,"false_positive":false,"zones":["porch"],"thumbnail":null,"has_clip":true,"has_snapshot":true,"retain_indefinitely":false,"plus_id":null,"model_hash":null,"detector_type":null,"model_type":null,"data":{"type":"api","score":0.9,"top_score":0.9,"snapshot_clean":true,"draw":{}}}';
+def const EVENT_JSON as string init '{"id":"1794646971.714268-8qyqhn","label":"person",' +
+    '"sub_label":"tester","camera":"front","start_time":1794646966.714268,' +
+    '"end_time":1794646991.714268,"false_positive":false,"zones":["porch"],"thumbnail":null,' +
+    '"has_clip":true,"has_snapshot":true,"retain_indefinitely":false,"plus_id":null,' +
+    '"model_hash":null,"detector_type":null,"model_type":null,"data":{"type":"api","score":0.9,' +
+    '"top_score":0.9,"snapshot_clean":true,"draw":{}}}';
 
 # an event still tracked, as `GET /events` sent it, with an older server's
 # `[label, score]` sub label
-def const EVENT_OPEN as string init '{"id":"1794647400.761226-dfvti4","camera":"back","label":"doorbell","zones":[],"start_time":1794647395,"end_time":null,"has_clip":false,"has_snapshot":false,"plus_id":null,"retain_indefinitely":true,"sub_label":["carol",0.75],"top_score":0.6,"false_positive":false,"box":[],"data":{"type":"api","score":0,"top_score":0}}';
+def const EVENT_OPEN as string init '{"id":"1794647400.761226-dfvti4","camera":"back",' +
+    '"label":"doorbell","zones":[],"start_time":1794647395,"end_time":null,"has_clip":false,' +
+    '"has_snapshot":false,"plus_id":null,"retain_indefinitely":true,"sub_label":["carol",0.75],' +
+    '"top_score":0.6,"false_positive":false,"box":[],"data":{"type":"api","score":0,' +
+    '"top_score":0}}';
 
 # a review item as `GET /review` sent it
-def const REVIEW_JSON as string init '{"id":"1794646971.714268-w3d0pb","camera":"front","start_time":1794646971.714268,"end_time":null,"severity":"alert","thumb_path":"/media/frigate/clips/review/thumb-front-1794646971.714268-w3d0pb.webp","data":{"detections":["1794646971.714268-8qyqhn"],"objects":["person: tester"],"verified_objects":[],"sub_labels":[],"zones":["porch"],"audio":[],"thumb_time":null,"metadata":null},"has_been_reviewed":true}';
+def const REVIEW_JSON as string init '{"id":"1794646971.714268-w3d0pb","camera":"front",' +
+    '"start_time":1794646971.714268,"end_time":null,"severity":"alert",' +
+    '"thumb_path":"/media/frigate/clips/review/thumb-front-1794646971.714268-w3d0pb.webp",' +
+    '"data":{"detections":["1794646971.714268-8qyqhn"],"objects":["person: tester"],' +
+    '"verified_objects":[],"sub_labels":[],"zones":["porch"],"audio":[],"thumb_time":null,' +
+    '"metadata":null},"has_been_reviewed":true}';
 
 # what Frigate answers a change it made
 def const DONE as string init '{"success":true,"message":"done"}';
@@ -95,11 +109,13 @@ func testEventChanges() {
         "PUT /api/events/" + EVENT + "/end": answer(200, DONE),
         "POST /api/events/front/doorbell/create": answer(
             200,
-            '{"success":true,"message":"Successfully created event.","event_id":"1794647391.273952-cf67kg"}'),
+            '{"success":true,"message":"Successfully created event.",' +
+                '"event_id":"1794647391.273952-cf67kg"}'),
         "POST /api/events/back/doorbell/create": answer(200, '{"success":true,"message":"x"}'),
         "POST /api/events/front/traffic light/create": answer(
             200,
-            '{"success":true,"message":"Successfully created event.","event_id":"1794647391.273952-tl0001"}')
+            '{"success":true,"message":"Successfully created event.",' +
+                '"event_id":"1794647391.273952-tl0001"}')
     });
     def c as Client init fakeClient($f);
     deleteEvent($c, EVENT);
