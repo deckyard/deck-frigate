@@ -179,6 +179,13 @@ func testClientUrlsAndSettings() {
     }
     testing.assertEqual(client("http://localhost:5000").baseUrl, "http://localhost:5000");
     checkUrl(withPlainHttp(client("http://nvr.lan:5000")));
+    # either field alone allows it, the old name too
+    def named as Client init client("http://nvr.lan:5000");
+    $named.allowInsecureHttp = true;
+    checkUrl($named);
+    $named.allowInsecureHttp = false;
+    $named.allowPlainHttp = true;
+    checkUrl($named);
     testing.assertEqual(withTimeout($c, 5000).timeoutMs, 5000);
     testing.assertEqual(withMaxBytes($c, 65536).maxBytes, 65536);
     testing.assertEqual(withMaxMediaBytes($c, 1048576).maxMediaBytes, 1048576);
